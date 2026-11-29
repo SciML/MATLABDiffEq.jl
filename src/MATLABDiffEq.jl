@@ -1,6 +1,6 @@
 module MATLABDiffEq
 
-using MATLAB: eval_string, get_default_msession, get_mvariable, get_variable, jarray,
+using MATLAB: eval_string, get_default_msession, get_mvariable, jarray, jvalue,
     jvector, put_variable
 using ModelingToolkitBase: equations, independent_variables, modelingtoolkitize, parameters,
     unknowns
@@ -228,7 +228,8 @@ function __solve(
         alg::AlgType,
         timeseries = [],
         ts = [],
-        ks = [];
+        ks = [],
+        get_session = get_default_msession;
         saveat = eltype(tupType)[],
         timeseries_errors = true,
         reltol = 1.0e-3,
@@ -276,34 +277,35 @@ function __solve(
     )
 
     # Send the variables
-    put_variable(get_default_msession(), :tspan, tspan)
-    put_variable(get_default_msession(), :u0, u0)
-    put_variable(get_default_msession(), :internal_var___p, prob.p)
-    put_variable(get_default_msession(), :reltol, reltol)
-    put_variable(get_default_msession(), :abstol, abstol)
+    session = get_session()
+    put_variable(session, :tspan, tspan)
+    put_variable(session, :u0, u0)
+    put_variable(session, :internal_var___p, prob.p)
+    put_variable(session, :reltol, reltol)
+    put_variable(session, :abstol, abstol)
 
     # Define the ifelse helper function in MATLAB
     # MATLAB doesn't have a built-in ifelse, so we need to define one
     # This allows symbolic ifelse expressions to be evaluated properly
-    eval_string("ifelse = @(cond, a, b) cond .* a + ~cond .* b;")
+    eval_string(session, "ifelse = @(cond, a, b) cond .* a + ~cond .* b;")
 
     # Send the function over
-    eval_string(matstr)
+    eval_string(session, matstr)
 
-    eval_string("options = odeset('RelTol',reltol,'AbsTol',abstol,'Stats',);")
+    eval_string(session, "options = odeset('RelTol',reltol,'AbsTol',abstol,'Stats',);")
     algstr = string(typeof(alg).name.name)
-    eval_string("mxsol = $(algstr)(diffeqf,tspan,u0,options);")
-    eval_string("statsexists = isfield(mxsol,'stats');")
-    stats = if get_variable(:statsexists)
-        eval_string("mxsolstats = struct(mxsol.stats);")
-        buildDEStats(get_variable(:mxsolstats))
+    eval_string(session, "mxsol = $(algstr)(diffeqf,tspan,u0,options);")
+    eval_string(session, "statsexists = isfield(mxsol,'stats');")
+    stats = if jvalue(get_mvariable(session, :statsexists))
+        eval_string(session, "mxsolstats = struct(mxsol.stats);")
+        buildDEStats(jvalue(get_mvariable(session, :mxsolstats)))
     else
         nothing
     end
-    eval_string("t = mxsol.x;")
-    ts = jvector(get_mvariable(:t))
-    eval_string("u = mxsol.y';")
-    timeseries_tmp = jarray(get_mvariable(:u))
+    eval_string(session, "t = mxsol.x;")
+    ts = jvector(get_mvariable(session, :t))
+    eval_string(session, "u = mxsol.y';")
+    timeseries_tmp = jarray(get_mvariable(session, :u))
 
     # Reshape the result if needed
     if uType <: AbstractArray
