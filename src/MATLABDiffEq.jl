@@ -292,7 +292,7 @@ function __solve(
     # Send the function over
     eval_string(session, matstr)
 
-    eval_string(session, "options = odeset('RelTol',reltol,'AbsTol',abstol,'Stats',);")
+    eval_string(session, "options = odeset('RelTol',reltol,'AbsTol',abstol);")
     algstr = string(typeof(alg).name.name)
     eval_string(session, "mxsol = $(algstr)(diffeqf,tspan,u0,options);")
     eval_string(session, "statsexists = isfield(mxsol,'stats');")
