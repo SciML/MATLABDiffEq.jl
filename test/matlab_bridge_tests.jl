@@ -34,7 +34,7 @@ function MATLAB.eval_string(session::MockMATLABSession, command::String)
         workspace[:mxsol] = workspace[:fixture]
     elseif startswith(command, "statsexists = isfield(")
         @test rstrip(command, ';') == "statsexists = isfield(mxsol,'stats')"
-        workspace[:statsexists] = haskey(workspace[:mxsol], :stats)
+        workspace[:statsexists] = workspace[:encode_logical](haskey(workspace[:mxsol], :stats))
     elseif command == "mxsolstats = struct(mxsol.stats);"
         # A failed read of an absent field leaves any previous stats intact.
         if haskey(workspace[:mxsol], :stats)
@@ -61,32 +61,41 @@ end
     session = MockMATLABSession(Dict{Symbol, Any}(:options => (1.0, 1.0)))
     get_session = () -> session
 
-    @testset "$label" for (label, fixture, tolerances, expected) in (
-            ("full", (; result..., stats = full_stats), (1.0e-4, 1.0e-7), (19, 5, 1, 11, 3, 4)),
-            ("missing", result, (1.0e-5, 1.0e-8), nothing),
-            ("partial", (; result..., stats = partial_stats), (1.0e-6, 1.0e-9), (7, 2, 0, 0, 0, 0)),
-            ("empty", (; result..., stats = Dict{String, Any}()), (1.0e-7, 1.0e-10), (0, 0, 0, 0, 0, 0)),
+    fixtures = (
+        ("full", (; result..., stats = full_stats), (1.0e-4, 1.0e-7), (19, 5, 1, 11, 3, 4)),
+        ("missing", result, (1.0e-5, 1.0e-8), nothing),
+        ("partial", (; result..., stats = partial_stats), (1.0e-6, 1.0e-9), (7, 2, 0, 0, 0, 0)),
+        ("empty", (; result..., stats = Dict{String, Any}()), (1.0e-7, 1.0e-10), (0, 0, 0, 0, 0, 0)),
+    )
+    @testset "$shape" for (shape, encode_logical) in (
+            ("Bool", identity),
+            ("numeric scalar", Float64),
+            ("logical matrix", flag -> fill(flag, 1, 1)),
+            ("numeric matrix", flag -> fill(Int(flag), 1, 1)),
         )
-        session.workspace[:fixture] = fixture
-        reltol, abstol = tolerances
-        sol = SciMLBase.__solve(
-            prob, MATLABDiffEq.ode45(), [], [], [], get_session;
-            saveat = times[2:(end - 1)], reltol, abstol
-        )
+        session.workspace[:encode_logical] = encode_logical
+        @testset "$label" for (label, fixture, tolerances, expected) in fixtures
+            session.workspace[:fixture] = fixture
+            reltol, abstol = tolerances
+            sol = SciMLBase.__solve(
+                prob, MATLABDiffEq.ode45(), [], [], [], get_session;
+                saveat = times[2:(end - 1)], reltol, abstol
+            )
 
-        @test session.workspace[:options_command] == OPTIONS_COMMAND
-        @test session.workspace[:used_options] == tolerances
-        @test session.workspace[:tspan] == times
-        @test sol isa ODESolution
-        @test sol.t == times
-        @test only.(sol.u) ≈ samples
-        if expected === nothing
-            @test sol.stats === nothing
-        else
-            stats = sol.stats
-            @test stats isa DEStats
-            @test (stats.nf, stats.naccept, stats.nreject, stats.nsolve, stats.njacs, stats.nw) ==
-                expected
+            @test session.workspace[:options_command] == OPTIONS_COMMAND
+            @test session.workspace[:used_options] == tolerances
+            @test session.workspace[:tspan] == times
+            @test sol isa ODESolution
+            @test sol.t == times
+            @test only.(sol.u) ≈ samples
+            if expected === nothing
+                @test sol.stats === nothing
+            else
+                stats = sol.stats
+                @test stats isa DEStats
+                @test (stats.nf, stats.naccept, stats.nreject, stats.nsolve, stats.njacs, stats.nw) ==
+                    expected
+            end
         end
     end
 end

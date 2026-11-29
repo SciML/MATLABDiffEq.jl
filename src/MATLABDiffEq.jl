@@ -296,7 +296,11 @@ function __solve(
     algstr = string(typeof(alg).name.name)
     eval_string(session, "mxsol = $(algstr)(diffeqf,tspan,u0,options);")
     eval_string(session, "statsexists = isfield(mxsol,'stats');")
-    stats = if jvalue(get_mvariable(session, :statsexists))
+    hasstats = jvalue(get_mvariable(session, :statsexists))
+    if hasstats isa AbstractArray && length(hasstats) == 1
+        hasstats = only(hasstats)
+    end
+    stats = if hasstats isa Real && isone(hasstats)
         eval_string(session, "mxsolstats = struct(mxsol.stats);")
         buildDEStats(jvalue(get_mvariable(session, :mxsolstats)))
     else
