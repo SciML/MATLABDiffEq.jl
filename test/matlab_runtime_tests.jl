@@ -38,6 +38,9 @@ end
 
 @testset "MATLAB runtime solve" begin
     if !matlab_engine_available()
+        if get(ENV, "MATLABDIFFEQ_REQUIRE_ENGINE", "false") == "true"
+            error("MATLABDIFFEQ_REQUIRE_ENGINE=true but no usable MATLAB engine is available.")
+        end
         @info "MATLAB engine not available on this machine; skipping engine-dependent solve tests."
     else
         @testset "ode45 statistics in one MATLAB session" begin
@@ -56,11 +59,15 @@ end
             @test all(>(0), diff(sol.t))
             @test all(isapprox.(only.(sol.u), exp.(-sol.t); rtol = 1.0e-7, atol = 1.0e-9))
 
-            counters = MATLAB.get_variable(:mxsolstats)
+            MATLAB.eval_string(
+                session,
+                "matlabdiffeq_test_counters = [mxsol.stats.nfevals, mxsol.stats.nsteps, mxsol.stats.nfailed];"
+            )
+            nfevals, nsteps, nfailed = MATLAB.get_variable(:matlabdiffeq_test_counters)
             @test sol.stats isa SciMLBase.DEStats
-            @test sol.stats.nf == counters["nfevals"] > 0
-            @test sol.stats.naccept == counters["nsteps"] > 0
-            @test sol.stats.nreject == counters["nfailed"] >= 0
+            @test sol.stats.nf == nfevals > 0
+            @test sol.stats.naccept == nsteps > 0
+            @test sol.stats.nreject == nfailed >= 0
 
             # Strip the stats field from a second real result before the bridge reads it.
             get_session = () -> MATLABSessionWithoutStats(session)
