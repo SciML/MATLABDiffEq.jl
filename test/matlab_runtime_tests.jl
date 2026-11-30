@@ -31,7 +31,7 @@ MATLAB.get_mvariable(bridge::MATLABSessionWithoutStats, name::Symbol) =
 
 function MATLAB.eval_string(bridge::MATLABSessionWithoutStats, command::String)
     if command == "mxsol = ode45(diffeqf,tspan,u0,options);"
-        command *= " mxsol = rmfield(mxsol,'stats');"
+        command *= " if isfield(mxsol,'stats'), mxsol = rmfield(mxsol,'stats'); end"
     end
     return MATLAB.eval_string(bridge.session, command)
 end
@@ -59,15 +59,20 @@ end
             @test all(>(0), diff(sol.t))
             @test all(isapprox.(only.(sol.u), exp.(-sol.t); rtol = 1.0e-7, atol = 1.0e-9))
 
-            MATLAB.eval_string(
-                session,
-                "matlabdiffeq_test_counters = [mxsol.stats.nfevals, mxsol.stats.nsteps, mxsol.stats.nfailed];"
-            )
-            nfevals, nsteps, nfailed = MATLAB.get_variable(:matlabdiffeq_test_counters)
-            @test sol.stats isa SciMLBase.DEStats
-            @test sol.stats.nf == nfevals > 0
-            @test sol.stats.naccept == nsteps > 0
-            @test sol.stats.nreject == nfailed >= 0
+            MATLAB.eval_string(session, "matlabdiffeq_test_has_stats = double(isfield(mxsol,'stats'));")
+            first_ode45_result_has_stats = MATLAB.get_variable(:matlabdiffeq_test_has_stats) == 1.0
+            @test first_ode45_result_has_stats
+            if first_ode45_result_has_stats
+                MATLAB.eval_string(
+                    session,
+                    "matlabdiffeq_test_counters = [mxsol.stats.nfevals, mxsol.stats.nsteps, mxsol.stats.nfailed];"
+                )
+                nfevals, nsteps, nfailed = MATLAB.get_variable(:matlabdiffeq_test_counters)
+                @test sol.stats isa SciMLBase.DEStats
+                @test sol.stats.nf == nfevals > 0
+                @test sol.stats.naccept == nsteps > 0
+                @test sol.stats.nreject == nfailed >= 0
+            end
 
             # Strip the stats field from a second real result before the bridge reads it.
             get_session = () -> MATLABSessionWithoutStats(session)
