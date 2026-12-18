@@ -11,8 +11,8 @@ SciMLPublic = "431bcebd-1456-4ced-9d72-93c2757fff0b"
 Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 
 [compat]
-MATLAB = "0.8.1, 0.9, 0.10"
-ModelingToolkitBase = "1.30"
+MATLAB = "0.10"
+ModelingToolkitBase = "1.43"
 ParameterizedFunctions = "5"
 PrecompileTools = "1.2.1"
 SafeTestsets = "0.1"
