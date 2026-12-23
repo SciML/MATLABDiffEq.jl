@@ -1,7 +1,7 @@
 # MATLABDiffEq.jl
 
 [![Join the chat at https://julialang.zulipchat.com/#narrow/stream/279055-sciml-bridged](https://img.shields.io/badge/chat-julialang%20zulip-blue)](https://julialang.zulipchat.com/#narrow/stream/279055-sciml-bridged)
-[![Build Status](https://github.com/SciML/MATLABDiffEq.jl/workflows/CI/badge.svg)](https://github.com/SciML/MATLABDiffEq.jl/actions)
+[![Build Status](https://github.com/SciML/MATLABDiffEq.jl/actions/workflows/Tests.yml/badge.svg)](https://github.com/SciML/MATLABDiffEq.jl/actions)
 
 MATLABDiffEq.jl is a common interface binding for the [MATLAB](https://www.mathworks.com/products/matlab.html) ordinary differential equation solvers. It uses the [MATLAB.jl](https://github.com/JuliaInterop/MATLAB.jl) interop in order to
 send the differential equation over to MATLAB and solve it.
