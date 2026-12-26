@@ -245,17 +245,12 @@ function __solve(
         error("final time must be greater than starting time. Aborting.")
     end
 
-    f = prob.f
-    u0 = prob.u0
-
     if saveat isa Number
         tspan = Array(prob.tspan[1]:saveat:prob.tspan[2])
         tspan = sort(unique([prob.tspan[1]; tspan; prob.tspan[2]]))
     else
         tspan = sort(unique([prob.tspan[1]; saveat; prob.tspan[2]]))
     end
-
-    sizeu = size(prob.u0)
 
     if uType <: AbstractArray
         u0 = vec(prob.u0)
