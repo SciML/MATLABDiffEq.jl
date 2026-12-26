@@ -136,4 +136,13 @@ using Test
             Tuple{SciMLBase.AbstractODEProblem, MATLABDiffEq.ode45},
         )
     end
+
+    @testset "MATLAB right-hand side source" begin
+        decay!(du, u, p, t) = (du[1] = -p[1] * u[1]; nothing)
+        prob = ODEProblem(decay!, [1.0], (0.0, 1.0), [2.0])
+        matstr = MATLABDiffEq._matlab_rhs_string(prob)
+        @test startswith(matstr, "diffeqf = @(internal_var___t,internal_var___u)")
+        @test occursin("internal_var___u(1)", matstr)
+        @test occursin("internal_var___p(1)", matstr)
+    end
 end
