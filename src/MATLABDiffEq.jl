@@ -223,6 +223,18 @@ struct ode15i <: MATLABAlgorithm end
 
 @public MATLABAlgorithm, ode23, ode45, ode113, ode23s, ode23t, ode23tb, ode15s, ode15i
 
+# Symbolically trace `prob.f` and generate the MATLAB source of its right-hand side.
+function _matlab_rhs_string(prob)
+    sys = modelingtoolkitize(prob)
+    return build_function(
+        map(x -> x.rhs, equations(sys)),
+        unknowns(sys),
+        parameters(sys),
+        independent_variables(sys)[1],
+        target = MATLABTarget()
+    )
+end
+
 function __solve(
         prob::AbstractODEProblem{uType, tupType, isinplace},
         alg::AlgType,
@@ -265,15 +277,7 @@ function __solve(
 
     callback !== nothing && error("Callbacks are not supported in MATLABDiffEq.jl")
 
-    sys = modelingtoolkitize(prob)
-
-    matstr = build_function(
-        map(x -> x.rhs, equations(sys)),
-        unknowns(sys),
-        parameters(sys),
-        independent_variables(sys)[1],
-        target = MATLABTarget()
-    )
+    matstr = _matlab_rhs_string(prob)
 
     # Send the variables
     put_variable(get_default_msession(), :tspan, tspan)
@@ -386,6 +390,17 @@ end
         _ = _is_matlab_compatible_eltype(BigInt)
         _ = _check_matlab_compatible([1.0, 2.0], (0.0, 1.0))
         _ = _check_matlab_compatible(1.0, (0.0, 1.0))
+
+        # Precompile the symbolic translation to MATLAB source, the dominant first-solve
+        # cost; it needs no MATLAB session.
+        function workload_f!(du, u, p, t)
+            du[1] = p[1] * u[1] - p[2] * u[1] * u[2]
+            du[2] = -p[3] * u[2] + p[4] * u[1] * u[2]
+            return nothing
+        end
+        _ = _matlab_rhs_string(
+            ODEProblem(workload_f!, [1.0, 1.0], (0.0, 1.0), [1.5, 1.0, 3.0, 1.0])
+        )
     end
 end
 
