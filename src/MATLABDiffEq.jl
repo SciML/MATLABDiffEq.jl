@@ -396,6 +396,13 @@ end
         _ = _matlab_rhs_string(
             ODEProblem(workload_f!, [1.0, 1.0], (0.0, 1.0), [1.5, 1.0, 3.0, 1.0])
         )
+
+        function workload_nullp!(du, u, p, t)
+            du[1] = 1.5 * u[1] - u[1] * u[2]
+            du[2] = -3.0 * u[2] + u[1] * u[2]
+            return nothing
+        end
+        _ = _matlab_rhs_string(ODEProblem(workload_nullp!, [1.0, 1.0], (0.0, 1.0)))
     end
 end
 
