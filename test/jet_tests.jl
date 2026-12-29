@@ -4,29 +4,12 @@
 # JET/Aqua static analysis of the package itself lives in the QA group
 # (test/qa/qa.jl); this file holds the functional type-stability checks.
 
+using MATLABDiffEq: buildDEStats
 using Test
 using SciMLBase
 
-# Import buildDEStats for testing - we need to access it from the module
-# Since MATLABDiffEq requires MATLAB, we'll test the function pattern directly
-
 @testset "Static Analysis Tests" begin
     @testset "buildDEStats type stability" begin
-        # Test the buildDEStats function pattern with JET
-        # This verifies the function returns the correct type
-
-        # Create a mock buildDEStats that matches the module implementation
-        function buildDEStats_test(solverstats::Dict{String, <:Any})::SciMLBase.DEStats
-            destats = SciMLBase.DEStats(0)
-            destats.nf = Int(get(solverstats, "nfevals", 0))
-            destats.nreject = Int(get(solverstats, "nfailed", 0))
-            destats.naccept = Int(get(solverstats, "nsteps", 0))
-            destats.nsolve = Int(get(solverstats, "nsolves", 0))
-            destats.njacs = Int(get(solverstats, "npds", 0))
-            destats.nw = Int(get(solverstats, "ndecomps", 0))
-            destats
-        end
-
         # Test with full stats
         full_stats = Dict{String, Any}(
             "nfevals" => 100,
@@ -37,7 +20,7 @@ using SciMLBase
             "ndecomps" => 8
         )
 
-        result = buildDEStats_test(full_stats)
+        result = buildDEStats(full_stats)
         @test result isa SciMLBase.DEStats
         @test result.nf == 100
         @test result.nreject == 5
@@ -48,7 +31,7 @@ using SciMLBase
 
         # Test with empty stats (all defaults)
         empty_stats = Dict{String, Any}()
-        result_empty = buildDEStats_test(empty_stats)
+        result_empty = buildDEStats(empty_stats)
         @test result_empty isa SciMLBase.DEStats
         @test result_empty.nf == 0
         @test result_empty.nreject == 0
@@ -56,7 +39,7 @@ using SciMLBase
 
         # Test with partial stats
         partial_stats = Dict{String, Any}("nfevals" => 42)
-        result_partial = buildDEStats_test(partial_stats)
+        result_partial = buildDEStats(partial_stats)
         @test result_partial.nf == 42
         @test result_partial.nreject == 0
     end
@@ -115,20 +98,8 @@ using SciMLBase
     end
 
     @testset "Return type inference" begin
-        # Test that return types can be inferred correctly
-        function buildDEStats_test2(solverstats::Dict{String, <:Any})::SciMLBase.DEStats
-            destats = SciMLBase.DEStats(0)
-            destats.nf = Int(get(solverstats, "nfevals", 0))
-            destats.nreject = Int(get(solverstats, "nfailed", 0))
-            destats.naccept = Int(get(solverstats, "nsteps", 0))
-            destats.nsolve = Int(get(solverstats, "nsolves", 0))
-            destats.njacs = Int(get(solverstats, "npds", 0))
-            destats.nw = Int(get(solverstats, "ndecomps", 0))
-            destats
-        end
-
         # Verify return type is inferred as concrete
-        return_types = Base.return_types(buildDEStats_test2, (Dict{String, Any},))
+        return_types = Base.return_types(buildDEStats, (Dict{String, Any},))
         @test length(return_types) == 1
         @test return_types[1] == SciMLBase.DEStats
     end
